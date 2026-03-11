@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lucien's Hero Adventure Diary - Pro</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --lego-red: #E3000B;
+            --lego-yellow: #FFCF00;
+            --lego-blue: #006CB7;
+            --lego-green: #04911E;
+            --bg: #F0F2F5;
+            --dark: #2C3E50;
+        }
+
+        body {
+            font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .diary-card {
+            max-width: 500px;
+            width: 100%;
+            background: white;
+            border: 4px solid #333;
+            border-radius: 24px;
+            padding: 20px;
+            box-shadow: 10px 10px 0px rgba(0,0,0,0.1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* 頂部資訊欄 */
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--dark);
+            color: white;
+            padding: 12px 18px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+        .date-input { background: transparent; border: none; color: white; font-family: inherit; font-size: 1rem; outline: none; }
+
+        h1 {
+            text-align: center;
+            color: var(--lego-blue);
+            font-size: 1.5rem;
+            margin: 10px 0 25px;
+        }
+        h1 span { display: block; font-size: 0.85rem; color: #777; margin-top: 5px; }
+
+        /* 章節標籤 */
+        .section { margin-bottom: 30px; }
+        .label { 
+            font-weight: 800; 
+            display: block; 
+            margin-bottom: 12px; 
+            font-size: 1.1rem; 
+            color: #333; 
+            border-left: 6px solid var(--lego-yellow); 
+            padding-left: 12px;
+        }
+
+        /* 選項網格 */
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+        .incident-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+
+        .box, .incident-box {
+            border: 2px solid #EEE;
+            border-radius: 16px;
+            padding: 12px 5px;
+            text-align: center;
+            cursor: pointer;
+            background: #FAFAFA;
+            transition: all 0.2s;
+        }
+        .box:hover, .incident-box:hover { background: #F0F0F0; }
+        .box.active { border-color: var(--lego-blue); background: #E3F2FD; transform: translateY(-3px); box-shadow: 0 4px 10px rgba(0,108,183,0.2); }
+        .incident-box.active { border-color: var(--lego-yellow); background: #FFFDE7; transform: translateY(-3px); }
+
+        .box-text { font-size: 0.8rem; font-weight: bold; display: block; margin-top: 8px; }
+        .en-text { font-size: 0.65rem; color: #888; display: block; font-weight: normal; }
+
+        /* 超能力卡片 */
+        .power-card {
+            padding: 15px;
+            border-radius: 18px;
+            margin-bottom: 12px;
+            cursor: pointer;
+            border: 4px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            transition: 0.2s;
+        }
+        .red-power { background: #FFEBEE; color: #B71C1C; }
+        .green-power { background: #E8F5E9; color: #1B5E20; }
+        .power-card.active { border-color: currentColor; transform: scale(1.02); }
+
+        /* 獎勵區 */
+        .reward-zone {
+            background: var(--dark);
+            color: white;
+            padding: 20px;
+            border-radius: 20px;
+            text-align: center;
+            margin-top: 20px;
+        }
+        .pack-display { display: flex; justify-content: center; gap: 10px; margin: 15px 0; }
+        .pack { font-size: 2.2rem; opacity: 0.15; filter: grayscale(1); transition: 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .pack.active { opacity: 1; filter: grayscale(0); transform: scale(1.2) rotate(5deg); }
+
+        .btn-save {
+            width: 100%;
+            padding: 20px;
+            background: var(--lego-red);
+            color: white;
+            border: none;
+            border-radius: 16px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 6px 0px #900;
+            margin: 25px 0;
+            transition: 0.1s;
+        }
+        .btn-save:active { transform: translateY(4px); box-shadow: 0 2px 0px #900; }
+
+        /* 歷史紀錄區 */
+        .history-section {
+            width: 100%;
+            max-width: 500px;
+            margin-top: 30px;
+        }
+        .history-title { font-weight: bold; margin-bottom: 15px; color: #555; display: flex; align-items: center; gap: 8px; }
+        .history-item {
+            background: white;
+            border-radius: 12px;
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            border: 1px solid #DDD;
+        }
+        .hist-mood { font-size: 1.2rem; margin-right: 8px; }
+
+        /* 成功彈窗 */
+        #success-msg {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 35px;
+            border-radius: 30px;
+            border: 8px solid var(--lego-green);
+            text-align: center;
+            z-index: 1000;
+            width: 85%;
+            max-width: 350px;
+            box-shadow: 0 0 100px rgba(0,0,0,0.5);
+        }
+
+        .loading-overlay {
+            position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(255,255,255,0.8);
+            display:flex; justify-content:center; align-items:center; z-index:9999; font-weight:bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="loading" class="loading-overlay">英雄裝備準備中...</div>
+
+<div class="diary-card">
+    <div class="header-row">
+        <div class="date-display">
+            📅 <input type="date" id="heroDate" class="date-input">
+        </div>
+        <div id="lv-display" style="font-size: 0.8rem; font-weight: bold;">ADVENTURER</div>
+    </div>
+
+    <h1>
+        🎨 Lucien 英雄情緒冒險日記
+        <span>Hero Emotion Adventure Diary</span>
+    </h1>
+    
+    <div class="section">
+        <span class="label">1. 今天我的心情英雄是？</span>
+        <div class="grid-4" id="moodGrid">
+            <div class="box" data-val="開心隊長" onclick="selectItem(this, 'mood')"><span style="font-size:1.8rem">😊</span><span class="box-text">開心隊長<span class="en-text">Happy</span></span></div>
+            <div class="box" data-val="噴火怪獸" onclick="selectItem(this, 'mood')"><span style="font-size:1.8rem">😡</span><span class="box-text">噴火怪獸<span class="en-text">Angry</span></span></div>
+            <div class="box" data-val="委屈小藍" onclick="selectItem(this, 'mood')"><span style="font-size:1.8rem">😭</span><span class="box-text">委屈小藍<span class="en-text">Sad</span></span></div>
+            <div class="box" data-val="平靜小卒" onclick="selectItem(this, 'mood')"><span style="font-size:1.8rem">😐</span><span class="box-text">平靜小卒<span class="en-text">Calm</span></span></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <span class="label">2. 剛才發生了什麼事？</span>
+        <div class="incident-grid" id="incidentGrid">
+            <div class="incident-box" data-val="玩具被拿走" onclick="selectItem(this, 'incident')"><span>🧸</span><div style="font-size:0.8rem">玩具被拿走</div></div>
+            <div class="incident-box" data-val="樂高壞掉了" onclick="selectItem(this, 'incident')"><span>🧱</span><div style="font-size:0.8rem">樂高壞掉了</div></div>
+            <div class="incident-box" data-val="被推倒/被打" onclick="selectItem(this, 'incident')"><span>💥</span><div style="font-size:0.8rem">被推倒/被打</div></div>
+            <div class="incident-box" data-val="被說不可以" onclick="selectItem(this, 'incident')"><span>🚫</span><div style="font-size:0.8rem">被說不可以</div></div>
+            <div class="incident-box" data-val="沒人跟我玩" onclick="selectItem(this, 'incident')"><span>👬</span><div style="font-size:0.8rem">沒人跟我玩</div></div>
+            <div class="incident-box" data-val="被誤會了" onclick="selectItem(this, 'incident')"><span>🌪️</span><div style="font-size:0.8rem">被誤會了</div></div>
+        </div>
+    </div>
+
+    <div class="section">
+        <span class="label">3. 我的超能力紀錄</span>
+        <div class="power-card red-power" id="power-red" onclick="selectItem(this, 'power', 'destructive')">
+            <span style="font-size:2rem">🚫</span>
+            <div>
+                <strong>破壞力量 <span style="font-size:0.8rem">Destructive</span></strong><br>
+                <small>瞪人、頂嘴、不聽話、跺腳</small>
+            </div>
+        </div>
+        <div class="power-card green-power" id="power-green" onclick="selectItem(this, 'power', 'control')">
+            <span style="font-size:2rem">✅</span>
+            <div>
+                <strong>控制力量 <span style="font-size:0.8rem">Control Power</span></strong><br>
+                <small>去橘色椅子看沙漏冷靜</small>
+            </div>
+        </div>
+    </div>
+
+    <div class="reward-zone">
+        <span style="font-weight: bold; font-size: 1.1rem;">🎁 Minifigure Challenge</span>
+        <div class="pack-display" id="packDisplay">
+            <span class="pack">📦</span><span class="pack">📦</span><span class="pack">📦</span><span class="pack">📦</span><span class="pack">📦</span>
+        </div>
+        <div id="reward-tip" style="font-size: 0.85rem; color: #BBB;">集滿 5 包換 2026 Mini Figure!</div>
+    </div>
+
+    <button class="btn-save" onclick="finishAdventure()">完成冒險 / FINISH!</button>
+</div>
+
+<div class="history-section">
+    <div class="history-title">📜 英雄冒險回憶錄 (最新 5 筆)</div>
+    <div id="historyList">
+        </div>
+</div>
+
+<div id="success-msg">
+    <div style="font-size: 4rem; margin-bottom: 10px;">🏆</div>
+    <h2 style="color: var(--lego-green); margin-top:0">SUCCESS!</h2>
+    <p style="font-size: 1.1rem; line-height: 1.5; color: #444;">
+        英雄 <b>Lucien</b>，你成功運用了控制力量！<br>
+        <span style="color: var(--lego-blue); font-weight: bold;">快去找爸爸領取人偶包獎勵！</span>
+    </p>
+    <button onclick="closeMsg()" style="width:100%; padding: 15px; border-radius: 12px; border: none; background: var(--dark); color: white; font-weight:bold; cursor: pointer; font-size: 1.1rem;">領取獎勵 / GET!</button>
+</div>
+
+<script>
+// ==========================================
+// 1. Firebase 設定 (使用你提供的 API Key)
+// ==========================================
+const firebaseConfig = {
+    apiKey: "AIzaSyBQr_3o913vgaWUg4PAuequLEVE1mZFS7M",
+    authDomain: "cowgame-48dd8.firebaseapp.com",
+    databaseURL: "https://cowgame-48dd8-default-rtdb.firebaseio.com",
+    projectId: "cowgame-48dd8",
+    storageBucket: "cowgame-48dd8.firebasestorage.app",
+    messagingSenderId: "957972615393",
+    appId: "1:957972615393:web:14fd2ebb956a6c48ade7a0"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const userRef = db.ref('lucien_hero_diary');
+
+// ==========================================
+// 2. 狀態變數
+// ==========================================
+let currentSelection = {
+    mood: '',
+    incident: '',
+    power: ''
+};
+let totalPacks = 0;
+
+// 初始化日期
+document.getElementById('heroDate').valueAsDate = new Date();
+
+// ==========================================
+// 3. 核心功能
+// ==========================================
+
+// 從 Firebase 載入初始資料
+window.onload = function() {
+    userRef.child('stats').on('value', (snapshot) => {
+        const data = snapshot.val();
+        if (data) {
+            totalPacks = data.packs || 0;
+            updatePackUI();
+        }
+        document.getElementById('loading').style.display = 'none';
+    });
+
+    // 載入歷史紀錄
+    userRef.child('logs').limitToLast(5).on('value', (snapshot) => {
+        const logs = snapshot.val();
+        const listDiv = document.getElementById('historyList');
+        listDiv.innerHTML = '';
+        if (logs) {
+            const sortedLogs = Object.values(logs).reverse();
+            sortedLogs.forEach(log => {
+                const item = document.createElement('div');
+                item.className = 'history-item';
+                const emoji = getMoodEmoji(log.mood);
+                const powerTag = log.power === 'control' ? '✅' : '🚫';
+                item.innerHTML = `
+                    <div><strong>${log.date.split('-').slice(1).join('/')}</strong></div>
+                    <div><span class="hist-mood">${emoji}</span> ${log.incident}</div>
+                    <div>${powerTag}</div>
+                `;
+                listDiv.appendChild(item);
+            });
+        } else {
+            listDiv.innerHTML = '<div style="text-align:center; color:#AAA; padding:20px;">尚無冒險紀錄</div>';
+        }
+    });
+};
+
+function getMoodEmoji(mood) {
+    const map = {'開心隊長':'😊', '噴火怪獸':'😡', '委屈小藍':'😭', '平靜小卒':'😐'};
+    return map[mood] || '👤';
+}
+
+function selectItem(el, type, powerVal) {
+    const parent = el.parentElement;
+    // 清除同層 active
+    if (type === 'power') {
+        document.getElementById('power-red').classList.remove('active');
+        document.getElementById('power-green').classList.remove('active');
+        currentSelection.power = powerVal;
+    } else {
+        parent.querySelectorAll('.active').forEach(item => item.classList.remove('active'));
+        currentSelection[type] = el.getAttribute('data-val');
+    }
+    el.classList.add('active');
+}
+
+function finishAdventure() {
+    if (!currentSelection.mood || !currentSelection.incident || !currentSelection.power) {
+        alert('Lucien, 英雄要選好三個步驟才能完成冒險喔！');
+        return;
+    }
+
+    const logData = {
+        date: document.getElementById('heroDate').value,
+        mood: currentSelection.mood,
+        incident: currentSelection.incident,
+        power: currentSelection.power,
+        timestamp: firebase.database.ServerValue.TIMESTAMP
+    };
+
+    // 儲存紀錄
+    userRef.child('logs').push(logData);
+
+    // 判斷是否獲得獎勵
+    if (currentSelection.power === 'control') {
+        totalPacks++;
+        if (totalPacks > 5) totalPacks = 1; // 滿5包後重啟新的一輪
+        
+        userRef.child('stats').set({ packs: totalPacks });
+        document.getElementById('success-msg').style.display = 'block';
+    } else {
+        alert('It\'s okay! 下次練習用「控制力量」，就能贏得樂高人偶包！加油！');
+        resetSelection();
+    }
+}
+
+function updatePackUI() {
+    const packs = document.querySelectorAll('.pack');
+    packs.forEach((p, i) => {
+        if (i < totalPacks) p.classList.add('active');
+        else p.classList.remove('active');
+    });
+    
+    document.getElementById('lv-display').innerText = `LV. ${totalPacks + 1} HERO`;
+    
+    if (totalPacks === 5) {
+        document.getElementById('reward-tip').innerHTML = "🌟 <b>恭喜達成！快去換終極人偶獎勵！</b> 🌟";
+        document.getElementById('reward-tip').style.color = "var(--lego-yellow)";
+    } else {
+        document.getElementById('reward-tip').innerText = `再集 ${5 - totalPacks} 個包就能換獎勵！`;
+        document.getElementById('reward-tip').style.color = "#BBB";
+    }
+}
+
+function closeMsg() {
+    document.getElementById('success-msg').style.display = 'none';
+    resetSelection();
+}
+
+function resetSelection() {
+    document.querySelectorAll('.active').forEach(el => el.classList.remove('active'));
+    currentSelection = { mood: '', incident: '', power: '' };
+}
+</script>
+
+</body>
+</html>
